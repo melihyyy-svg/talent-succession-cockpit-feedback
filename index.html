@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
   <title>Talent &amp; Succession Cockpit — Public Feedback</title>
-  <link rel="stylesheet" href="css/styles.css?v=6" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
 </head>
 <body>
   <!-- Uygulama çubuğu (düz, full-width, Eksim laciverti) -->
@@ -17,16 +17,20 @@
     </div>
   </header>
 
-  <!-- Local navigation (JS sekmeleri #tabbar içine doldurur) -->
-  <nav class="app-nav" aria-label="Ekranlar">
-    <div id="tabbar"></div>
-  </nav>
+  <!-- App shell: sol sidebar + içerik (JS sekmeleri #tabbar içine doldurur) -->
+  <div class="app-shell">
+    <nav class="app-sidebar" aria-label="Ana menü">
+      <div id="tabbar"></div>
+    </nav>
 
-  <div class="wrap">
-    <!-- Aktif ekran içeriği -->
-    <main id="view">
-      <div class="loading">Veriler yükleniyor…</div>
-    </main>
+    <div class="app-content">
+      <div class="wrap">
+        <!-- Aktif ekran içeriği -->
+        <main id="view">
+          <div class="loading">Veriler yükleniyor…</div>
+        </main>
+      </div>
+    </div>
   </div>
 
   <!-- Vanilla JS — modül sırası önemli (bağımlılık önce) -->
@@ -34,12 +38,12 @@
   <script src="js/calc.js?v=2"></script>
   <script src="js/recon.js"></script>
   <script src="js/views/exec.js?v=3"></script>
-  <script src="js/views/heatmap.js"></script>
-  <script src="js/views/detail.js"></script>
+  <script src="js/views/heatmap.js?v=2"></script>
+  <script src="js/views/detail.js?v=2"></script>
   <script src="js/views/talent.js"></script>
   <script src="js/views/discovery.js?v=3"></script>
   <script src="js/views/actions.js"></script>
   <script src="js/views/quality.js"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

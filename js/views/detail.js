@@ -488,7 +488,7 @@ function renderDetail(el){
   window.__pendingDetail = null;
 
   const ctxBanner = ctx
-    ? note("info", `Geldiğiniz bağlam — <b>Yedekleme Sağlığı</b>: Firma
+    ? note("info", `Geldiğiniz bağlam — <b>Yedekleme Yönetimi</b>: Firma
         <b>${esc(disp(ctx.firma))}</b> · Seviye <b>${esc(disp(ctx.seviye))}</b> ·
         Lens <b>${esc(disp(ctx.lensLabel))}</b>. Aşağıdaki listeden bu gruptaki tüm
         ilgili pozisyonları inceleyebilirsiniz.`)
@@ -496,7 +496,7 @@ function renderDetail(el){
 
   // Standart breadcrumb (yalnızca heatmap bağlamı varsa) — gerçek seçili Firma/Seviye/lens.
   const breadcrumb = ctx
-    ? `<nav class="breadcrumb" aria-label="Bağlam">Yedekleme Sağlığı
+    ? `<nav class="breadcrumb" aria-label="Bağlam">Yedekleme Yönetimi
         <i>→</i> ${esc(disp(ctx.firma))} <i>→</i> ${esc(disp(ctx.seviye))}
         <i>→</i> ${esc(disp(ctx.lensLabel))}</nav>`
     : "";

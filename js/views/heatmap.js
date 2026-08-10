@@ -1,8 +1,14 @@
-/* heatmap.js — Ekran: Halefiyet Sağlığı Isı Haritası
-   Firma × Seviye kırılımında succession riski / Ready-now açığı yoğunluğu.
+/* heatmap.js — Ekran: Yedekleme Yönetimi (Firma × Seviye açık matrisi)
+   UI migration Faz 2 — mockup #2 "Yedekleme Yönetimi" görsel diline taşındı.
+
+   Firma × Seviye kırılımında yedekleme riski / Göreve Hazır Yedek açığı yoğunluğu.
    YALNIZCA mevcut positions/backups verisi ve mevcut hesap fonksiyonları (risk,
-   aciliyet, hasBackup, positionHasReady) üzerinden AGREGASYON. Yeni veri/skor/AI yok;
-   gizli "health score" üretilmez. N+1/raporlama hattı/org ağacı gösterilmez. */
+   aciliyet, hasBackup, positionHasReady) üzerinden AGREGASYON.
+
+   Migration'da DEĞİŞMEYENLER: lens tanımları ve yüklemleri, _cellStat/_cellTone eşikleri,
+   _criticalGapCount, öncelik listesi sıralaması ve drill-down (openInDetailContext).
+   Yeni veri/skor/AI yok; gizli "health score" üretilmez; zaman bazlı hazırlık kademesi
+   (1-3 yıl / 3+ yıl) kaynakta bulunmadığından ÜRETİLMEZ. N+1 / raporlama hattı gösterilmez. */
 
 const SEVIYE_ORDER = ["Başkan / GM", "Direktör / GMY", "Müdür"];
 
@@ -30,7 +36,19 @@ const HEAT_LENSES = {
   },
 };
 
-const _heatState = { lens:"gap", firma:[], seviye:[], criticalOnly:false };
+/* Filtre durumu — mockup #2'deki kompakt tek-seçim kontrolleri (varsayılan "Tümü").
+   HEAT_ALL sentinel'i "filtre yok" anlamına gelir. */
+const HEAT_ALL = "__all__";
+const _heatState = { lens:"gap", firma:HEAT_ALL, seviye:HEAT_ALL, criticalOnly:false };
+
+/* Kompakt filtre alanı (ortak filter-bar dili). */
+function _heatSelect(id, label, options, value){
+  const opts = [`<option value="${HEAT_ALL}"${value===HEAT_ALL?" selected":""}>Tümü</option>`]
+    .concat(options.map(o => `<option value="${esc(o)}"${value===o?" selected":""}>${esc(o)}</option>`))
+    .join("");
+  return `<div class="fbar-field"><label for="${id}">${esc(label)}</label>
+    <select id="${id}" class="fbar-select">${opts}</select></div>`;
+}
 
 /* Firma listesi (satır) ve Seviye listesi (sütun) — mevcut veriden. */
 function _heatAxes(){
@@ -100,102 +118,124 @@ function renderHeatmap(el){
   const firmaOpts = axes.firmas, seviyeOpts = axes.seviyes;
 
   el.innerHTML = `
-    <header class="exec-head">
-      <div class="exec-head-main">
-        <div class="exec-eyebrow">YEDEKLEME SAĞLIĞI</div>
-        <h2 class="exec-title">Yedekleme Sağlığı Isı Haritası</h2>
-        <p class="exec-lede">Risk ve Göreve Hazır Yedek açığının şirket ve seviye bazında
+    <header class="pg-head">
+      <div class="pg-head-main">
+        <h2 class="pg-title">Yedekleme Yönetimi</h2>
+        <p class="pg-lede">Risk ve Göreve Hazır Yedek açığının şirket ve seviye bazında
           yoğunlaştığı alanları inceleyin.</p>
       </div>
+      <div class="pg-meta">
+        <span class="pg-pill">${DATA.positions.length} pozisyon</span>
+        ${isBlank(DATA.meta.generated_at) ? ""
+          : `<span class="pg-pill">Veri tarihi: ${esc(DATA.meta.generated_at)}</span>`}
+      </div>
     </header>
+
+    <div class="fbar" id="heat_controls">
+      <div class="fbar-field"><label for="heat_lens">Görünüm</label>
+        <select id="heat_lens" class="fbar-select">
+          ${Object.entries(HEAT_LENSES).map(([k,l])=>
+            `<option value="${k}"${k===_heatState.lens?" selected":""}>${esc(l.label)}</option>`).join("")}
+        </select></div>
+      ${_heatSelect("heat_firma","Firma", firmaOpts, _heatState.firma)}
+      ${_heatSelect("heat_seviye","Seviye", seviyeOpts, _heatState.seviye)}
+      <div class="fbar-actions">
+        <label class="fbar-toggle" title="Yalnızca kritik açık taşıyan grupları göster">
+          <input type="checkbox" id="heat_crit" ${_heatState.criticalOnly?"checked":""}>
+          Yalnızca kritik açık</label>
+        <button class="fbar-clear" id="heat_reset">Filtreleri temizle</button>
+      </div>
+    </div>
+
     ${note("info", `Bu görünüm mevcut risk, aciliyet, tanımlı yedek ve Göreve Hazır verilerinin
       şirket/seviye bazında gruplanmış özetidir. Gizli bileşik skor üretilmez; gerçek N+1 /
       raporlama hattı gösterilmez. Nihai değerlendirme yönetici ve İK kalibrasyonunda yapılır.`)}
 
-    <div class="heat-controls">
-      <div class="field"><label for="heat_lens">Lens</label>
-        <select id="heat_lens">
-          ${Object.entries(HEAT_LENSES).map(([k,l])=>
-            `<option value="${k}" ${k===_heatState.lens?"selected":""}>${esc(l.label)}</option>`).join("")}
-        </select></div>
-      ${multiselectField("heat_firma","Firma", firmaOpts)}
-      ${multiselectField("heat_seviye","Seviye", seviyeOpts)}
-      <div class="field"><label>Görünüm</label>
-        <label class="chk"><input type="checkbox" id="heat_crit" ${_heatState.criticalOnly?"checked":""}>
-          Yalnızca kritik açık taşıyan gruplar</label>
-        <button class="btn secondary small" id="heat_reset" style="margin-top:6px">Haritayı sıfırla</button>
+    <section class="card hm-card">
+      <div class="card-head">
+        <h3 class="card-title" id="heat_lens_title"></h3>
+        <span class="card-hint" id="heat_scope"></span>
       </div>
-    </div>
+      <div class="hm-lens-desc caption" id="heat_lens_desc"></div>
+      <div id="heat_legend" class="hm-legend"></div>
+      <div id="heat_grid"></div>
+    </section>
 
-    <div id="heat_legend" class="heat-legend"></div>
-    <div id="heat_grid"></div>
-
-    <div class="section-head" style="margin-top:26px"><h3>Öncelikli İncelenecek Alanlar</h3></div>
-    <div class="caption">Sıralama, mevcut verideki açık sayısı ve oranına göre yapılır;
-      önceliklendirme kalibrasyon toplantısında değerlendirilmelidir.</div>
-    <div id="heat_priority"></div>
+    <section class="card">
+      <div class="card-head">
+        <h3 class="card-title">Öncelikli İncelenecek Alanlar</h3>
+        <span class="card-hint">Açık sayısı ve oranına göre; önceliklendirme kalibrasyonda değerlendirilir</span>
+      </div>
+      <div id="heat_priority"></div>
+    </section>
   `;
 
   const gridEl = document.getElementById("heat_grid");
   const legendEl = document.getElementById("heat_legend");
   const prioEl = document.getElementById("heat_priority");
+  const lensTitleEl = document.getElementById("heat_lens_title");
+  const lensDescEl = document.getElementById("heat_lens_desc");
+  const scopeEl = document.getElementById("heat_scope");
 
   _heatUpdate = function(){
     const lens = HEAT_LENSES[_heatState.lens];
-    const selF = getMultiselect("heat_firma");
-    const selS = getMultiselect("heat_seviye");
-    let firmas = axes.firmas.filter(f => !selF.length || selF.includes(f));
-    let seviyes = axes.seviyes.filter(s => !selS.length || selS.includes(s));
+    let firmas = axes.firmas.filter(f => _heatState.firma === HEAT_ALL || f === _heatState.firma);
+    let seviyes = axes.seviyes.filter(s => _heatState.seviye === HEAT_ALL || s === _heatState.seviye);
 
     // Yalnızca kritik açık taşıyan gruplar -> ilgili firma satırlarını sınırla
     if(_heatState.criticalOnly){
       firmas = firmas.filter(f => seviyes.some(s => _criticalGapCount(_group(f,s))>0));
     }
 
-    // --- Legend (dinamik) ---
+    // --- Bölüm başlığı + kapsam + lens açıklaması ---
     const hw = lens.higherWorse;
-    legendEl.innerHTML = `<div class="legend-row">
-      <b>${esc(lens.label)}:</b> <span class="muted">${esc(lens.desc)}</span></div>
-      <div class="legend-keys">
-        ${hw
-          ? `<span class="lk t-danger">Yüksek oran · daha fazla açık</span>
-             <span class="lk t-warning">Orta</span>
-             <span class="lk t-success">Düşük · sağlıklı</span>`
-          : `<span class="lk t-success">Yüksek oran · güçlü coverage</span>
-             <span class="lk t-warning">Orta</span>
-             <span class="lk t-danger">Düşük · zayıf</span>`}
-        <span class="lk t-none">Kayıt yok</span>
-      </div>
-      <div class="caption">Renk tek başına anlam taşımaz; her hücrede sayı ve oran görünür.</div>`;
+    lensTitleEl.textContent = lens.label;
+    lensDescEl.textContent = lens.desc;
+    scopeEl.textContent = `${firmas.length} firma × ${seviyes.length} seviye`;
 
-    // --- Heatmap grid (tablo) ---
+    // --- Legend: eşikler mevcut _cellTone kurallarıyla birebir (yeni eşik üretilmez) ---
+    legendEl.innerHTML = (hw
+      ? `<span class="chip t-danger">Yüksek oran · %50 ve üzeri açık</span>
+         <span class="chip t-warning">Orta · %25–50 açık</span>
+         <span class="chip t-success">Düşük · %25 altı</span>`
+      : `<span class="chip t-success">Yüksek oran · %50 ve üzeri korunaklı</span>
+         <span class="chip t-warning">Orta · %25–50</span>
+         <span class="chip t-danger">Düşük · %25 altı</span>`)
+      + `<span class="chip t-neutral">Kayıt yok</span>`;
+
+    // --- Matris (Firma satırı × Seviye sütunu) ---
     if(!firmas.length || !seviyes.length){
-      gridEl.innerHTML = emptyState("Seçili filtrelerle gösterilecek grup yok.");
+      gridEl.innerHTML = emptyState("Seçili filtrelerle gösterilecek grup yok. Filtreleri temizleyip yeniden deneyin.");
     } else {
-      let html = `<div class="table-scroll"><table class="heatmap"><thead><tr><th class="hm-corner">Firma \\ Seviye</th>`;
-      seviyes.forEach(s => html += `<th>${esc(s)}</th>`);
+      let html = `<div class="hm-wrap"><table class="hm-table">
+        <thead><tr><th scope="col" class="hm-corner">Firma / Seviye</th>`;
+      seviyes.forEach(s => html += `<th scope="col">${esc(s)}</th>`);
       html += `</tr></thead><tbody>`;
       firmas.forEach(f => {
-        html += `<tr><th class="hm-rowhead">${esc(f)}</th>`;
+        html += `<tr><th scope="row" class="hm-rowhead">${esc(f)}</th>`;
         seviyes.forEach(s => {
           const g = _group(f,s);
           const st = _cellStat(g, lens);
           const tone = _cellTone(st.ratio, hw, st.total);
           if(!st.total){
-            html += `<td class="heat-cell t-none"><div class="hc-empty">Kayıt yok</div></td>`;
+            html += `<td class="hm-cell t-none" data-label="${esc(s)}">
+              <span class="hm-empty">Kayıt yok</span></td>`;
           } else {
             const idx = _repIndex(g);
-            html += `<td class="heat-cell t-${tone}">
-              <button class="hc-btn" data-firma="${esc(f)}" data-seviye="${esc(s)}" data-rep="${idx}">
-                <div class="hc-main">${st.count} <span class="hc-unit">${esc(lens.unit)}</span></div>
-                <div class="hc-ratio">%${trPct(100*st.ratio)}</div>
-                <div class="hc-total">${st.total} pozisyon içinde</div>
+            html += `<td class="hm-cell t-${tone}" data-label="${esc(s)}">
+              <button class="hm-cell-btn" data-firma="${esc(f)}" data-seviye="${esc(s)}" data-rep="${idx}"
+                  aria-label="${esc(f)} · ${esc(s)}: ${st.count} ${esc(lens.unit)}, ${st.total} pozisyon içinde — pozisyonları incele">
+                <span class="hm-num">${st.count}</span>
+                <span class="hm-unit">${esc(lens.unit)}</span>
+                <span class="hm-ratio">%${trPct(100*st.ratio)}</span>
+                <span class="hm-total">${st.total} pozisyonu içerir</span>
               </button></td>`;
           }
         });
         html += `</tr>`;
       });
-      html += `</tbody></table></div>`;
+      html += `</tbody></table></div>
+        <div class="caption">Renk tek başına anlam taşımaz; her hücrede sayı, oran ve kapsam görünür.</div>`;
       gridEl.innerHTML = html;
     }
 
@@ -226,11 +266,11 @@ function renderHeatmap(el){
         {key:"nb",label:"Tanımlı yedek açığı",rawFmt:(v,r)=>`${r.nb}`},
         {key:"act",label:"",rawFmt:(v,r)=>`<button class="btn secondary small" data-firma="${esc(r.f)}" data-seviye="${esc(r.s)}" data-rep="${_repIndex(r.g)}">Pozisyonları incele →</button>`},
       ];
-      prioEl.innerHTML = buildTable(cols, shown);
+      prioEl.innerHTML = buildTable(cols, shown, {mobileCard:true});
     }
 
-    // Drill bağlama (hücre + öncelik listesi)
-    gridEl.querySelectorAll(".hc-btn[data-rep]").forEach(_wireHeatDrill);
+    // Drill bağlama (hücre + öncelik listesi) — davranış migration'da değişmedi.
+    gridEl.querySelectorAll(".hm-cell-btn[data-rep]").forEach(_wireHeatDrill);
     prioEl.querySelectorAll("[data-rep]").forEach(_wireHeatDrill);
   };
 
@@ -252,15 +292,18 @@ function renderHeatmap(el){
     };
   }
 
-  document.getElementById("heat_lens").onchange = e => { _heatState.lens = e.target.value; _heatUpdate(); };
-  document.getElementById("heat_firma").onchange = _heatUpdate;
-  document.getElementById("heat_seviye").onchange = _heatUpdate;
-  document.getElementById("heat_crit").onchange = e => { _heatState.criticalOnly = e.target.checked; _heatUpdate(); };
-  document.getElementById("heat_reset").onclick = () => {
-    _heatState.lens="gap"; _heatState.criticalOnly=false;
-    document.getElementById("heat_lens").value="gap";
-    document.getElementById("heat_crit").checked=false;
-    ["heat_firma","heat_seviye"].forEach(id=>{const s=document.getElementById(id);[...s.options].forEach(o=>o.selected=false);});
+  const $ = id => el.querySelector("#"+id);
+  $("heat_lens").onchange   = e => { _heatState.lens = e.target.value; _heatUpdate(); };
+  $("heat_firma").onchange  = e => { _heatState.firma = e.target.value; _heatUpdate(); };
+  $("heat_seviye").onchange = e => { _heatState.seviye = e.target.value; _heatUpdate(); };
+  $("heat_crit").onchange   = e => { _heatState.criticalOnly = e.target.checked; _heatUpdate(); };
+  $("heat_reset").onclick = () => {
+    _heatState.lens = "gap"; _heatState.criticalOnly = false;
+    _heatState.firma = HEAT_ALL; _heatState.seviye = HEAT_ALL;
+    $("heat_lens").value = "gap";
+    $("heat_firma").value = HEAT_ALL;
+    $("heat_seviye").value = HEAT_ALL;
+    $("heat_crit").checked = false;
     _heatUpdate();
   };
   _heatUpdate();
