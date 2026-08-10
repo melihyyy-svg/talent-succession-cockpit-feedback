@@ -80,8 +80,17 @@ a{color:var(--brand-2);}
 #tabbar button.active{background:var(--sidebar-active-bg);color:var(--brand-navy);
   box-shadow:inset 3px 0 0 var(--brand-navy);}
 
-/* Dar ekran: sidebar üst yatay şeride döner (yatay scroll YOK, sarmalar). */
-@media(max-width:1024px){
+/* Responsive kademeleri:
+   ≥1200px → tam sidebar (212px)
+   900–1199px → kompakt sidebar (180px), laptop'ta sidebar KORUNUR
+   <900px  → üst yatay menü (mobil/dar tablet) */
+@media(max-width:1199px){
+  .app-shell{grid-template-columns:180px minmax(0,1fr);}
+  .app-sidebar{padding:12px 8px;}
+  #tabbar button{padding:9px 10px;font-size:.84rem;gap:8px;}
+  .app-content .wrap{width:min(calc(100% - 28px),1560px);}
+}
+@media(max-width:899px){
   .app-shell{grid-template-columns:1fr;}
   .app-sidebar{min-height:0;position:static;border-right:0;
     border-bottom:1px solid var(--border-subtle);padding:8px 12px;}
@@ -119,8 +128,11 @@ a{color:var(--brand-2);}
 .fbar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin:0 0 14px;}
 .fbar-field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:0 1 190px;}
 .fbar-field label{font-size:.74rem;font-weight:600;color:var(--text-muted);}
+/* Kompakt tek-seçim dropdown. min-height:0 → global select[multiple] yüksekliğinin
+   (104px listbox görünümü) bu alana sızmasını kesin olarak engeller. */
 .fbar-select{padding:7px 10px;font-size:.86rem;border-radius:var(--radius-sm);
-  border:1px solid var(--border-subtle);background:#fff;color:var(--text-primary);}
+  border:1px solid var(--border-subtle);background:#fff;color:var(--text-primary);
+  min-height:0;height:auto;width:100%;}
 .fbar-select:focus-visible{outline:2px solid var(--brand-navy);outline-offset:1px;}
 .fbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
 .fbar-toggle{display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;
@@ -642,8 +654,11 @@ select[multiple]{min-height:104px;}
 .hm-lens-desc{margin:-2px 0 10px;}
 .hm-legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
 
-.hm-wrap{border:1px solid var(--border-subtle);border-radius:var(--radius-md);overflow:hidden;}
-.hm-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--surface);}
+/* Kaydırma yalnızca bu kapsayıcı içinde kalır; sayfa düzeyinde yatay taşma üretmez. */
+.hm-wrap{border:1px solid var(--border-subtle);border-radius:var(--radius-md);
+  overflow-x:auto;overflow-y:hidden;}
+.hm-table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--surface);
+  min-width:600px;}
 .hm-table thead th{background:var(--surface-muted);color:var(--text-muted);font-size:.74rem;
   font-weight:700;text-align:left;padding:9px 12px;white-space:nowrap;
   border-bottom:1px solid var(--border-subtle);}
@@ -682,7 +697,7 @@ select[multiple]{min-height:104px;}
 /* Mobil (≤760px): matris firma kartlarına döner — yatay scroll YOK. */
 @media(max-width:760px){
   .hm-wrap{border:0;border-radius:0;overflow:visible;}
-  .hm-table,.hm-table tbody,.hm-table tr{display:block;width:100%;}
+  .hm-table,.hm-table tbody,.hm-table tr{display:block;width:100%;min-width:0;}
   .hm-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
   .hm-table tbody tr{border:1px solid var(--border-subtle);border-radius:var(--radius-md);
     margin-bottom:12px;overflow:hidden;background:var(--surface);}

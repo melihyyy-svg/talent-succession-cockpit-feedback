@@ -47,7 +47,7 @@ function _heatSelect(id, label, options, value){
     .concat(options.map(o => `<option value="${esc(o)}"${value===o?" selected":""}>${esc(o)}</option>`))
     .join("");
   return `<div class="fbar-field"><label for="${id}">${esc(label)}</label>
-    <select id="${id}" class="fbar-select">${opts}</select></div>`;
+    <select id="${id}" class="fbar-select" size="1">${opts}</select></div>`;
 }
 
 /* Firma listesi (satır) ve Seviye listesi (sütun) — mevcut veriden. */
@@ -133,7 +133,7 @@ function renderHeatmap(el){
 
     <div class="fbar" id="heat_controls">
       <div class="fbar-field"><label for="heat_lens">Görünüm</label>
-        <select id="heat_lens" class="fbar-select">
+        <select id="heat_lens" class="fbar-select" size="1">
           ${Object.entries(HEAT_LENSES).map(([k,l])=>
             `<option value="${k}"${k===_heatState.lens?" selected":""}>${esc(l.label)}</option>`).join("")}
         </select></div>
