@@ -180,13 +180,22 @@ function _successorComparison(row){
     {key:"func",label:"Fonksiyonel uyum",fmt:v=>de(v)},
     {key:"missing",label:"Eksik kanıt",cls:"wrap-cell",rawFmt:v=>v.length?esc(v.join(", ")):"—"},
   ];
-  return `<div class="section-head" style="margin-top:18px"><h3>Yedek Karşılaştırması</h3></div>
-    <div class="caption">Aynı role aday yedekler mevcut kaynak verisiyle yan yana; kaynak sırası
+  /* Başlık dışarıdaki "Tanımlı Yedekler Karşılaştırması" bölümünden gelir (tekrar edilmez). */
+  return `<div class="caption">Aynı role aday yedekler mevcut kaynak verisiyle yan yana; kaynak sırası
       korunur, "en iyi / önerilen aday" veya toplam puan üretilmez. Eksik alanlar "Veri eksik".</div>
-    <div class="succ-cmp">${buildTable(cols, rows)}</div>`;
+    <div class="succ-cmp">${buildTable(cols, rows, {mobileCard:true})}</div>`;
 }
 
-/* 1) Karar başlığı (Position Decision Header). */
+/* Kişi adından baş harf (avatar) — mevcut İsim alanından GÖRSEL türetim; yeni veri değildir. */
+function _initials(name){
+  const s = String(disp(name)).trim();
+  if(!s || s === BLANK) return "—";
+  const parts = s.split(/\s+/).filter(Boolean);
+  return ((parts[0]||"")[0] || "") + ((parts.length>1 ? parts[parts.length-1] : "")[0] || "");
+}
+
+/* 1) Karar başlığı (Position Decision Header) — koyu lacivert karar bandı.
+   Risk skoru güçlü ama sade; bağlam (sahip/firma/seviye/şehir) tek satırda. */
 function _decisionHeader(row, st, bk){
   const aci = disp(row["Aciliyet_Final"]);
   let summary;
@@ -198,19 +207,49 @@ function _decisionHeader(row, st, bk){
     + `<b>tanımlı yedeği bulunmuyor</b>.`;
   return `<div class="pdh">
     <div class="pdh-top">
-      <div class="pdh-main">
-        <div class="pdh-eyebrow">POZİSYON KARAR DOSYASI</div>
-        <div class="pdh-title">${esc(disp(row["Pozisyon"]))}</div>
-        <div class="pdh-meta">Firma: <b>${esc(disp(row["Firma"]))}</b> ·
-          Seviye: ${esc(disp(row["Seviye"]))} · Şehir: ${esc(disp(row["Şehir"]))} ·
-          Sahip: <b>${esc(disp(row["İsim"]))}</b></div>
+      <div class="pdh-id">
+        <span class="pdh-avatar" aria-hidden="true">${esc(_initials(row["İsim"]))}</span>
+        <div class="pdh-main">
+          <div class="pdh-eyebrow">POZİSYON KARAR DOSYASI</div>
+          <div class="pdh-title">${esc(disp(row["Pozisyon"]))}</div>
+          <div class="pdh-meta">Mevcut sahip: <b>${esc(disp(row["İsim"]))}</b></div>
+          <div class="pdh-meta">${esc(disp(row["Firma"]))} · ${esc(disp(row["Seviye"]))}
+            · ${esc(disp(row["Şehir"]))}</div>
+        </div>
       </div>
-      <span class="pdh-status badge t-${st.tone}"><span class="dot"></span>${esc(st.label)}</span>
+      <div class="pdh-scorebox">
+        <div class="pdh-score">${esc(disp(row["Toplam_Risk"]))}</div>
+        <div class="pdh-score-lbl">Toplam Risk</div>
+        <span class="pdh-status badge t-${st.tone}"><span class="dot"></span>${esc(st.label)}</span>
+      </div>
     </div>
     <div class="pdh-row">${badge(aci)}
-      <span class="pdh-risk">Toplam Risk <b>${esc(disp(row["Toplam_Risk"]))}</b></span></div>
-    <div class="pdh-summary">${summary}</div>
+      <span class="pdh-summary">${summary}</span></div>
     ${_benchStrip(bk)}
+  </div>`;
+}
+
+/* Hızlı Bilgiler — YALNIZCA mevcut alanlar. Kaynakta olmayan alanlar (son güncelleme,
+   güncelleyen, açık kalma süresi, zaman bazlı hazırlık kademesi) YER ALMAZ. */
+function _quickFacts(row, st, bk){
+  const items = [
+    ["Durum", badge(st.label, st.tone), true],
+    ["Aciliyet", badge(disp(row["Aciliyet_Final"])), true],
+    ["Toplam Risk", esc(disp(row["Toplam_Risk"]))],
+    ["Temel Risk", esc(disp(row["Temel_Risk"]))],
+    ["Tanımlı yedek", String(bk.all.length)],
+    ["Göreve Hazır Yedek", String(bk.ready.length)],
+    ["Direkt rapor", esc(disp(row["Direkt_Ast"]))],
+    ["Kıdem", esc(isBlank(row["Kıdem"]) ? BLANK : formatYears(row["Kıdem"]))],
+    ["Kritik bilgi", esc(_dispSrc(row["Kritik_Bilgi"]))],
+  ];
+  return `<div class="card qf-card">
+    <div class="card-head"><h4 class="qf-title">Hızlı Bilgiler</h4></div>
+    <div class="qf-list">
+      ${items.map(([l,v,raw]) => `<div class="qf-row"><span>${esc(l)}</span>
+        <span class="qf-val">${raw ? v : v}</span></div>`).join("")}
+    </div>
+    <div class="caption">Tümü mevcut kaynak alanlarından okunur; yeni skor üretilmez.</div>
   </div>`;
 }
 
@@ -398,29 +437,37 @@ function _renderDetailBody(row){
         üzerinden yapıldığından bazı adaylar başka bir pozisyona ait olabilir
         (ayrıntı: Veri Kalitesi).`) : "";
 
+  /* Akış (mockup #3): Karar başlığı → [Risk ve İş Etkisi · Yedekleme Sağlığı | Hızlı Bilgiler]
+     → Tanımlı Yedekler Karşılaştırması → Kalibrasyon konuları → veri/metodoloji notu.
+     Mevcut modüllerin HİÇBİRİ kaldırılmadı; yalnızca karar alanında yeniden gruplandı. */
   return `
     ${_decisionHeader(row, st, bk)}
 
-    ${_successorComparison(row)}
+    <div class="pd-grid">
+      <div class="pd-main">
+        <div class="section-head"><h3>Risk ve İş Etkisi</h3></div>
+        <div class="decision-cols">
+          ${_riskModule(row)}
+          ${_whyCritical(row)}
+        </div>
 
-    <div class="section-head" style="margin-top:18px"><h3>Neden kritik · bugünkü risk</h3></div>
-    <div class="crit-cols">
-      ${_whyCritical(row)}
-      ${_todayRisk(row, bk)}
+        <div class="section-head" style="margin-top:18px"><h3>Yedekleme Sağlığı</h3></div>
+        <div class="decision-cols">
+          ${_successionModule(row, st, bk)}
+          ${_todayRisk(row, bk)}
+        </div>
+        ${_readinessActions(row, st, bk)}
+      </div>
+
+      <aside class="pd-side">
+        ${_quickFacts(row, st, bk)}
+      </aside>
     </div>
 
-    <div class="section-head" style="margin-top:18px"><h3>Rol risk profili</h3></div>
-    <div class="decision-cols">
-      ${_riskModule(row)}
-      ${_successionModule(row, st, bk)}
-    </div>
-
-    <div class="section-head" style="margin-top:18px"><h3>Tanımlı halefler karşılaştırması</h3></div>
+    <div class="section-head" style="margin-top:18px"><h3>Tanımlı Yedekler Karşılaştırması</h3></div>
     ${ambiguity}
+    ${_successorComparison(row)}
     ${_backupComparison(bk)}
-
-    <div class="section-head" style="margin-top:18px"><h3>Readiness açıkları ve aksiyonlar</h3></div>
-    ${_readinessActions(row, st, bk)}
 
     <div class="section-head" style="margin-top:18px"><h3>Kalibrasyonda İncelenebilecek Konular</h3></div>
     ${_calibrationTopics(row, bk)}
@@ -503,11 +550,22 @@ function renderDetail(el){
 
   el.innerHTML = `
     ${breadcrumb}
-    <h2>Pozisyon &amp; Yedek Detayı</h2>
+    <header class="pg-head">
+      <div class="pg-head-main">
+        <h2 class="pg-title">Kritik Pozisyonlar</h2>
+        <p class="pg-lede">Pozisyon ve yedek detaylarını inceleyin, riskleri analiz edin.</p>
+      </div>
+      <div class="pg-meta">
+        ${isBlank(DATA.meta.generated_at) ? ""
+          : `<span class="pg-pill">Veri tarihi: ${esc(DATA.meta.generated_at)}</span>`}
+      </div>
+    </header>
     ${ctxBanner}
     <div id="detail_grouplist"></div>
-    <div class="caption">🔎 Pozisyon seç: Firma → Ünvan → Mevcut Pozisyon Sahibi</div>
-    <div id="detail_cascade"></div>
+    <div class="pd-picker">
+      <div class="pd-picker-lbl">Pozisyon seç: Firma → Ünvan → Mevcut Pozisyon Sahibi</div>
+      <div id="detail_cascade"></div>
+    </div>
     <div id="detail_body"></div>
   `;
   const cascadeMount = document.getElementById("detail_cascade");
