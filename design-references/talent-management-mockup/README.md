@@ -6,10 +6,10 @@ Bu dizin, UI migration çalışmasının **kalıcı görsel referansını** tuta
 
 | Dosya | Ekran | Migration durumu |
 |---|---|---|
-| `01-home.png` | Ana Sayfa — Kritik Yedekleme Durumu | Faz 3 |
+| `01-home.png` | Ana Sayfa — Kritik Yedekleme Durumu | **Faz 3 — uygulandı** (3b: Yetenek Havuzu Özeti / 9-Box kartları bekliyor) |
 | `02-succession-health.png` | Yedekleme Yönetimi (Firma × Seviye açık matrisi) | **Faz 2 — uygulandı** |
-| `03-critical-position.png` | Kritik Pozisyonlar | Faz 5 |
-| `04-talent-pool.png` | Yetenek Havuzu & 9-Box Explorer | Faz 4 |
+| `03-critical-position.png` | Kritik Pozisyonlar | **Faz 5 — uygulandı** |
+| `04-talent-pool.png` | Yetenek Havuzu & 9-Box Explorer | Faz 4 — bekliyor |
 | `05-skills-overview.png` | Beceri Genel Bakış | **Uygulanmayacak** — veri yok |
 | `06-dyt.png` | DYT (Durumsal Yargı Testi) | **Uygulanmayacak** — veri yok |
 | `07-manager-ac.png` | Manager AC / Manager Plus AC | **Uygulanmayacak** — veri yok |

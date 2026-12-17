@@ -126,8 +126,8 @@ function _wsSelect(id, label, options, value){
       const v = typeof o === "string" ? o : o.v, t = typeof o === "string" ? o : o.label;
       return `<option value="${esc(v)}"${value===v?" selected":""}>${esc(t)}</option>`;
     })).join("");
-  return `<div class="ws-field"><label for="${id}">${esc(label)}</label>
-    <select id="${id}" class="ws-select">${opts}</select></div>`;
+  return `<div class="fbar-field"><label for="${id}">${esc(label)}</label>
+    <select id="${id}" class="fbar-select" size="1">${opts}</select></div>`;
 }
 
 /* Yedek hazırlığı göstergesi — mevcut benchStrength (yalnızca Hazır / diğer aday).
@@ -151,18 +151,22 @@ function renderExec(el){
   Object.keys(s.urgency_counts).forEach(k => { if(!(k in urgDist)) urgDist[k]=s.urgency_counts[k]; });
 
   /* Kritik sinyaller — sayılar mevcut hesaplardan; her kart aynı yüklemle listeyi filtreler. */
+  /* Oran satırı yalnızca sunumdur: pay = kart sayısı, payda = mevcut toplamlar
+     (critical_count veya ACİL+YÜKSEK high_risk_count). Yeni metrik/eşik üretilmez. */
   const signals = [
     {id:"acil",     tone:"critical", count:s.acil,               title:"Acil Pozisyon",
-     desc:"Yedek veya aksiyon planı gerektirir"},
+     desc:"Yedek veya aksiyon planı gerektirir", base:s.critical_count, baseLbl:"pozisyon"},
     {id:"readygap", tone:"critical", count:rn.gap,               title:"Göreve Hazır Yedek Açığı",
-     desc:"ACİL+YÜKSEK riskli, hazır yedek yok"},
+     desc:"ACİL+YÜKSEK riskli, hazır yedek yok", base:s.high_risk_count, baseLbl:"ACİL+YÜKSEK"},
     {id:"nobackup", tone:"warning",  count:s.coverage_absent,    title:"Tanımlı Yedeği Yok",
-     desc:"Yedek adayı tanımlanmamış"},
+     desc:"Yedek adayı tanımlanmamış", base:s.critical_count, baseLbl:"pozisyon"},
     {id:"single",   tone:"amber",    count:poz.filter(SUCCESSION_RISK_FLAGS.single.test).length,
-     title:"Tek Yedek Bağımlılığı", desc:"Tek kişiye bağımlı yedekleme"},
+     title:"Tek Yedek Bağımlılığı", desc:"Tek kişiye bağımlı yedekleme",
+     base:s.critical_count, baseLbl:"pozisyon"},
     {id:"highrisk", tone:"neutral",  count:s.high_risk_count,    title:"Yüksek Risk",
-     desc:"ACİL + YÜKSEK toplamı"},
+     desc:"ACİL + YÜKSEK toplamı", base:s.critical_count, baseLbl:"pozisyon"},
   ];
+  const ratio = g => g.base ? `%${trPct(100*g.count/g.base)} (${g.base} ${g.baseLbl})` : "";
 
   // Filtre seçenekleri — mevcut veri değerlerinden.
   const firmaOpts = [...new Set(poz.map(p=>String(p["Firma"]).trim()).filter(Boolean))]
@@ -175,24 +179,27 @@ function renderExec(el){
 
   el.innerHTML = `
     <div class="ws">
-      <header class="ws-head">
-        <div class="ws-head-main">
-          <div class="ws-eyebrow">YÖNETİCİ KARAR ALANI</div>
-          <h2 class="ws-title">Kritik Yedekleme Durumu</h2>
-          <p class="ws-lede">Kritik pozisyonları, yedekleme risklerini ve aksiyonları yönetin.</p>
+      <header class="pg-head">
+        <div class="pg-head-main">
+          <div class="pg-eyebrow">Yönetici Karar Alanı</div>
+          <h2 class="pg-title">Kritik Yedekleme Durumu</h2>
+          <p class="pg-lede">Kritik pozisyonları, yedekleme risklerini ve aksiyonları yönetin.</p>
         </div>
-        <div class="ws-head-meta">
-          <span class="ws-pill">${s.critical_count} pozisyon</span>
+        <div class="pg-meta">
+          <span class="pg-pill">${s.critical_count} pozisyon</span>
           ${isBlank(DATA.meta.generated_at) ? ""
-            : `<span class="ws-pill">Veri tarihi: ${esc(DATA.meta.generated_at)}</span>`}
+            : `<span class="pg-pill">Veri tarihi: ${esc(DATA.meta.generated_at)}</span>`}
         </div>
       </header>
 
-      <div class="ws-controls" id="ws_controls">
+      <div class="fbar" id="ws_controls">
         ${_wsSelect("ws_firma","Şirket", firmaOpts, _wsState.firma)}
         ${_wsSelect("ws_seviye","Seviye", seviyeOpts, _wsState.seviye)}
         ${_wsSelect("ws_risk","Risk", riskOpts, _wsState.risk)}
         ${_wsSelect("ws_yedek","Yedek Durumu", WS_BACKUP_STATES.map(x=>({v:x.v,label:x.label})), _wsState.yedek)}
+        <div class="fbar-actions">
+          <button class="fbar-clear" id="ws_reset" type="button">Filtreleri temizle</button>
+        </div>
       </div>
 
       <section class="ws-signals" aria-label="Kritik sinyaller">
@@ -200,7 +207,10 @@ function renderExec(el){
           <button class="ws-kpi t-${g.tone}" data-signal="${g.id}"
               aria-pressed="${_wsState.signal===g.id ? "true" : "false"}"
               title="${esc(_DRILL_DEFS[g.id].title)}">
-            <span class="ws-kpi-num">${esc(g.count)}</span>
+            <span class="ws-kpi-top">
+              <span class="ws-kpi-num">${esc(g.count)}</span>
+              <span class="ws-kpi-ratio">${esc(ratio(g))}</span>
+            </span>
             <span class="ws-kpi-title">${esc(g.title)}</span>
             <span class="ws-kpi-desc">${esc(g.desc)}</span>
           </button>`).join("")}
@@ -210,10 +220,10 @@ function renderExec(el){
         pozisyonları gösterir.</div>
 
       <div class="ws-grid">
-        <section class="panel ws-list-panel" aria-label="Öncelikli pozisyonlar">
-          <div class="ws-panel-head">
-            <h3 class="ws-panel-title">Öncelikli Pozisyonlar</h3>
-            <span class="ws-panel-hint" id="ws_scope_hint"></span>
+        <section class="card ws-list-panel" aria-label="Öncelikli pozisyonlar">
+          <div class="card-head">
+            <h3 class="card-title">Öncelikli Pozisyonlar</h3>
+            <span class="card-hint" id="ws_scope_hint"></span>
           </div>
           <div class="ws-toolbar">
             <label class="ws-search">
@@ -230,26 +240,28 @@ function renderExec(el){
           <div id="ws_list"></div>
         </section>
 
-        <aside class="panel ws-detail-panel" id="ws_detail" aria-live="polite"
+        <aside class="card ws-detail-panel" id="ws_detail" aria-live="polite"
                aria-label="Seçili pozisyon detayı"></aside>
       </div>
 
-      <section class="exec-section">
-        <div class="section-head"><h3>Kapsam ve Hazırlık</h3></div>
-        <div class="panel cov-panel">
-          ${_coverageCompare(s, rn)}
-          <div class="cov-foot">
-            <span class="muted">Göreve Hazır yedek <b>kaydı</b>: ${rn.readyRecords}
-              (pozisyon değil, kayıt ölçüsü)</span>
-          </div>
+      <section class="card ws-section cov-panel" aria-label="Kapsam ve hazırlık">
+        <div class="card-head">
+          <h3 class="card-title">Kapsam ve Hazırlık</h3>
+          <span class="card-hint">Tanımlı yedek ile Göreve Hazır yedek ayrı ölçülür</span>
+        </div>
+        ${_coverageCompare(s, rn)}
+        <div class="cov-foot">
+          <span class="muted">Göreve Hazır yedek <b>kaydı</b>: ${rn.readyRecords}
+            (pozisyon değil, kayıt ölçüsü)</span>
         </div>
       </section>
 
-      <section class="exec-section exec-context">
-        <div class="section-head"><h3 class="muted-head">Bağlam</h3></div>
-        <div class="distros">
-          <div class="panel"><h4>Aciliyet Dağılımı</h4>${renderBars(urgDist)}</div>
-          <div class="panel"><h4>Seviye Bazında Kapsam</h4>
+      <section class="ws-section ws-context" aria-label="Bağlam">
+        <div class="ws-context-label">Bağlam</div>
+        <div class="ws-context-grid">
+          <div class="card"><div class="card-head"><h3 class="card-title">Aciliyet Dağılımı</h3></div>
+            ${renderBars(urgDist)}</div>
+          <div class="card"><div class="card-head"><h3 class="card-title">Seviye Bazında Kapsam</h3></div>
             ${buildTable(
               [{key:"Seviye",label:"Seviye"},{key:"Pozisyon",label:"Pozisyon"},
                {key:"Yedeği Var",label:"Yedeği Var"},{key:"Kapsam %",label:"Kapsam %"},
@@ -372,14 +384,12 @@ function renderExec(el){
       ? `<span class="ws-chips-lbl">Aktif filtreler:</span>` + chips.map(c =>
           `<button class="ws-chip" data-chip="${c.k}">${esc(c.t)}
              <span aria-hidden="true">✕</span><span class="sr-only">filtreyi kaldır</span></button>`).join("")
-        + `<button class="ws-chip-clear" data-chip="all">Filtreleri temizle</button>`
       : "";
+    const reset = el.querySelector("#ws_reset");
+    if(reset) reset.disabled = !chips.length;   // yalnız aktif filtre varken etkin
     chipsEl.querySelectorAll("[data-chip]").forEach(b => b.onclick = () => {
       const k = b.getAttribute("data-chip");
-      if(k === "all"){
-        _wsState.signal = null; _wsState.firma = _wsState.seviye = WS_ALL;
-        _wsState.risk = _wsState.yedek = WS_ALL; _wsState.q = "";
-      } else if(k === "signal"){ _wsState.signal = null; }
+      if(k === "signal"){ _wsState.signal = null; }
       else if(k === "q"){ _wsState.q = ""; }
       else { _wsState[k] = WS_ALL; }
       syncControls();
@@ -475,6 +485,13 @@ function renderExec(el){
       const sel = el.querySelector("#"+id);
       if(sel) sel.onchange = () => { _wsState[key] = sel.value; _wsState.selected = null; update(); };
     });
+  const resetEl = el.querySelector("#ws_reset");
+  if(resetEl) resetEl.onclick = () => {
+    _wsState.signal = null; _wsState.firma = _wsState.seviye = WS_ALL;
+    _wsState.risk = _wsState.yedek = WS_ALL; _wsState.q = "";
+    _wsState.expanded = false; _wsState.selected = null;
+    syncControls(); update();
+  };
   const qEl = el.querySelector("#ws_q");
   if(qEl) qEl.oninput = () => { _wsState.q = qEl.value; _wsState.selected = null; update(); };
 

@@ -1,11 +1,26 @@
 # UI Migration Plan — Talent & Succession Cockpit
 
-**Durum:** Planlama belgesi. Kod/CSS/veri değişikliği içermez.
+**Durum:** Uygulama sürüyor — Faz 0, 1, 2, 3 ve 5 tamamlandı; Faz 3b, 4 ve 6 bekliyor.
 **Baz alınan sürüm:** `e601d80` (Özet ekranı master–detail workspace olarak yeniden kuruldu).
-**Mockup kaynağı:** 7 ekranlık tasarım seti. **Not:** Repo kökünde
-`design-references/talent-management-mockup/` dizini **bulunmamaktadır**; mockup'lar
-oturuma görsel ek olarak sağlanmıştır. Kalıcı referans isteniyorsa görseller bu dizine
-eklenmeli ve bu belge güncellenmelidir.
+
+## Faz durum tablosu
+
+| Faz | Ekran | Durum | Commit / not |
+|---|---|---|---|
+| 0 | Design system temeli | ✅ Tamamlandı | `cf3e1cc` — token'lar + ortak bileşenler (`.pg-*`, `.fbar-*`, `.card`, `.chip`) |
+| 1 | Sidebar kabuğu | ✅ Tamamlandı | `cf3e1cc`, kabul düzeltmesi `8611077` |
+| 2 | Yedekleme Yönetimi (`heatmap`) — pilot | ✅ Tamamlandı | `cf3e1cc`, kabul düzeltmesi `8611077` |
+| 3 | Ana Sayfa (`exec`) | ✅ Tamamlandı | Ortak page header / filter bar / card diline taşındı; KPI'lara oran satırı; trend yok |
+| 3b | Ana Sayfa — Yetenek Havuzu Özeti + 9-Box kartları | ⏳ Bekliyor | `talent_pool.json` agregasyonu; yeni saf hesap gerekirse oracle testiyle |
+| 4 | Yetenek Havuzu & 9-Box (`talent`) | ⏳ Bekliyor | Bilinen sorun: 1440px'te ~84px sayfa düzeyi yatay taşma (Faz 3 öncesinden) |
+| 5 | Kritik Pozisyonlar (`detail`) | ✅ Tamamlandı | `58d4aa8` — plan sırasından önce uygulandı |
+| 6 | Aday Keşfi / Aksiyonlar | ⏳ Bekliyor | Yalnız sınıf/sunum hizalaması |
+
+> **Sıra sapması:** Faz 5, Faz 3–4'ten önce tamamlandı. Faz 4 ve 6'da ortak sınıflara
+> (`.pg-*`, `.card`, `.section-head`) dokunulurken Kritik Pozisyonlar ekranı da regresyon
+> kontrolüne dahil edilmelidir.
+**Mockup kaynağı:** 7 ekranlık tasarım seti. **Not:** `design-references/talent-management-mockup/`
+dizini mevcuttur ancak yalnızca README içerir; PNG görseller henüz repoya eklenmemiştir.
 
 Bu çalışma **sıfırdan yeniden yazım değildir.** Mevcut veri modeli, hesaplama mantığı,
 mutabakat kontrolleri, Ready Now allowlist'i, drill-down akışları ve iş kuralları
@@ -50,26 +65,26 @@ mutabakat kontrolleri, Ready Now allowlist'i, drill-down akışları ve iş kura
 Sıra, **risk × bağımlılık** üzerine kuruludur: önce ortak kabuk ve token'lar, sonra veri
 uyumu en yüksek ekran, en son en karmaşık ekran.
 
-### Faz 0 — Design system temeli (kod yazılmadan önce onay)
+### Faz 0 — Design system temeli — ✅ tamamlandı
 - `css/styles.css` içinde token katmanının netleştirilmesi (mevcut `--brand-navy`,
   `--surface`, `--border-subtle`, `--text-primary`, `--text-muted` genişletilir).
 - Ortak bileşen sınıfları: page header, filter bar, card, table, status chip, info banner.
 - **Yeni framework/bağımlılık eklenmez.** Vanilla JS + tek CSS dosyası mimarisi korunur.
 - Çıktı: `DESIGN_SYSTEM_SPEC.md` uygulanmış hâli.
 
-### Faz 1 — Uygulama kabuğu: sol sidebar navigasyon
+### Faz 1 — Uygulama kabuğu: sol sidebar navigasyon — ✅ tamamlandı
 - `index.html` + `js/app.js`: üst yatay sekme şeridi → sol dikey sidebar.
 - **Route id'leri ve hash davranışı değişmez** (`#exec`, `#heatmap`, `#detail`, `#talent`,
   `#discovery`, `#actions`). Yalnızca sunum değişir.
 - `activate()`, `openInDetail()`, `openInDetailContext()` imzaları korunur.
 - Detaylar: `NAVIGATION_ARCHITECTURE.md`.
 
-### Faz 2 — **PİLOT: Yedekleme Yönetimi** (mockup #2 → `heatmap`)
+### Faz 2 — **PİLOT: Yedekleme Yönetimi** (mockup #2 → `heatmap`) — ✅ tamamlandı
 - Filter bar, matris tablosu, hücre durum renkleri, boş durum ("Kayıp risk"), info banner.
 - Mevcut lens seçimi, drill-down (`openInDetailContext`) ve grup listesi korunur.
 - Kabul kriteri: `heatmapReconChecks()` 6/6 tutarlı kalır.
 
-### Faz 3 — Ana Sayfa (mockup #1 → `exec`)
+### Faz 3 — Ana Sayfa (mockup #1 → `exec`) — ✅ tamamlandı
 - `e601d80` ile gelen master–detail yapısı **korunur**; yalnızca design system'e uyarlanır.
 - KPI şeridi → mockup'taki kompakt liste + sayı/oran biçimine yaklaştırılır.
 - Trend grafikleri **eklenmez**.
@@ -81,7 +96,7 @@ uyumu en yüksek ekran, en son en karmaşık ekran.
 - Mevcut hücre seçimi → Explorer filtreleme davranışı korunur.
 - Kalibrasyon Görünümü alt sekmesi korunur.
 
-### Faz 5 — Kritik Pozisyonlar (mockup #3 → `detail`)
+### Faz 5 — Kritik Pozisyonlar (mockup #3 → `detail`) — ✅ tamamlandı (plan sırasından önce)
 - En karmaşık ekran; en son. Risk Özeti tablosu, yedek karşılaştırma kartları, "Hızlı Bilgiler".
 - Yalnızca veri karşılığı olan sekmeler açılır.
 - Mevcut drawer (Hızlı Yedek Kartı), breadcrumb ve deep-link davranışları korunur.
